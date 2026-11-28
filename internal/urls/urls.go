@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 func Post(number int, slug string) string {
@@ -46,10 +47,20 @@ func Month(year, month int) string {
 	return fmt.Sprintf("/archivio/%d/%02d", year, month)
 }
 
+// Search returns the URL of a search's results, like /cerca?q=go.
+func Search(query string) string {
+	return "/cerca?q=" + url.QueryEscape(query)
+}
+
 // Page links to a page of a paginated list; the first page has no parameter.
-func Page(path string, page int) string {
+// listURL can have a query string.
+func Page(listURL string, page int) string {
 	if page <= 1 {
-		return path
+		return listURL
 	}
-	return path + "?page=" + strconv.Itoa(page)
+	separator := "?"
+	if strings.Contains(listURL, "?") {
+		separator = "&"
+	}
+	return listURL + separator + "page=" + strconv.Itoa(page)
 }

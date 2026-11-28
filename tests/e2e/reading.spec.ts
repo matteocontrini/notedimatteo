@@ -52,6 +52,18 @@ test('categories, tags, months, and search', async ({ page }) => {
 		await expect(page).toHaveURL('/cerca?q=zucchero');
 		await expect(page.getByText('1 risultato')).toBeVisible();
 		await expect(page.locator('article')).toContainText('Una nota sullo zucchero.');
+
+		await page.goto('/cerca?q=piu+recente');
+		await expect(page.getByText('1 risultato')).toBeVisible();
+		await expect(page.locator('article')).toContainText('Il post più recente');
+
+		// Every body contains "nota"
+		await page.goto('/cerca?q=nota');
+		await expect(page.getByText(`${posts.length} risultati`)).toBeVisible();
+		await expect(page.locator('article')).toHaveCount(pageSize);
+		await page.getByRole('link', { name: 'Successiva →' }).click();
+		await expect(page).toHaveURL('/cerca?q=nota&page=2');
+		await expect(page.locator('article')).toHaveCount(posts.length - pageSize);
 	});
 });
 

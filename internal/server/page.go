@@ -102,13 +102,13 @@ func archiveYears(months []db.MonthCount) []views.ArchiveYear {
 	return years
 }
 
-func newPagination(path string, current, total int) views.Pagination {
+func newPagination(listURL string, current, total int) views.Pagination {
 	p := views.Pagination{Current: current, Total: total}
 	if current > 1 {
-		p.Previous = urls.Page(path, current-1)
+		p.Previous = urls.Page(listURL, current-1)
 	}
 	if current < total {
-		p.Next = urls.Page(path, current+1)
+		p.Next = urls.Page(listURL, current+1)
 	}
 	return p
 }

@@ -23,7 +23,7 @@ Working notes, measurements, and the prototype's findings: `sqlite-notes.md`.
 | Times       | UTC text `2006-01-02 15:04:05.000`, with a `CHECK` on the format; `db.Time` in Go; Go sets every time, and no column has a time default |
 | Tags        | Kept in the order typed (a `position` column); `json_group_array` decoded in Go                                     |
 | Archive     | Months grouped in Go in Europe/Rome (done in Step 0)                                                                |
-| Search      | Unicode-aware `LIKE`, so results stay the same as Postgres's `ILIKE`                                                |
+| Search      | `REGEXP`, ignoring case and accents (Unicode-aware `LIKE` until 2026-11-28, like Postgres's `ILIKE`)                                                |
 | Hosting     | Railway, one instance with the file on a volume; a short downtime on every deploy is accepted. Bunny Magic Containers was chosen first, but its volumes don't let two processes share SQLite (asked support) |
 | Litestream  | `litestream replicate -restore-if-db-not-exists -exec server`: restores from R2 when the volume has no database, then streams changes to R2 while running the server |
 
@@ -96,4 +96,4 @@ From Step 1 on, the code expects SQLite: production can't deploy it until the cu
 
 - [x] Replace the backups repo's Action: restore from R2 with a read-only token and commit a text dump, for history
   beyond Litestream's 7 days and a copy outside Cloudflare; test a restore, including to an earlier point in time
-- [ ] Optional: make search ignore accents (`piu` finds 9 posts today, 123 with `più`)
+- [x] Make search ignore accents and apostrophe types, and paginate the results (notes, "Search")

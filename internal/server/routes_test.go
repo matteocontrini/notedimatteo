@@ -148,6 +148,27 @@ func TestSearchWithoutQuery(t *testing.T) {
 	}
 }
 
+func TestSearchWithLongQuery(t *testing.T) {
+	store := &fakeStore{total: 1, posts: []db.Post{*publishedPost()}}
+	rec := get(t, store, "/cerca?q="+strings.Repeat("a", maxQueryLength+1))
+
+	assertContains(t, rec, "Nessun risultato")
+	if store.lastFilter != (db.PostFilter{}) {
+		t.Error("a query that is too long searched posts")
+	}
+}
+
+func TestSearchPagination(t *testing.T) {
+	store := &fakeStore{total: 45, posts: []db.Post{*publishedPost()}}
+	rec := get(t, store, "/cerca?q=+pi%C3%B9+&page=2")
+
+	assertContains(t, rec, "45 risultati", "Pagina 2 di 3",
+		`href="/cerca?q=pi%C3%B9"`, `href="/cerca?q=pi%C3%B9&amp;page=3"`)
+	if store.lastOffset != postsPerPage {
+		t.Errorf("offset = %d, want %d", store.lastOffset, postsPerPage)
+	}
+}
+
 func TestPostMeta(t *testing.T) {
 	post := db.Post{
 		Number:      670,

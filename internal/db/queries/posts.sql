@@ -4,8 +4,8 @@
 -- Each filter compares the parameter with a column before testing it for NULL:
 -- sqlc types a parameter from its first use, and the column gives it a type.
 --
--- LIKE ignores case for every letter (the unicode extension, registered by
--- Open). sqlc can't parse a LIKE with ESCAPE after an OR without parentheses.
+-- search_pattern is a Go regexp (searchPattern). The unicode extension,
+-- registered by Open, provides REGEXP.
 
 -- name: Posts :many
 -- Returns published posts, newest first, with tags in typed order.
@@ -35,10 +35,10 @@ WHERE p.published_at IS NOT NULL
   AND (p.category = sqlc.narg(category) OR sqlc.narg(category) IS NULL)
   AND (EXISTS (SELECT 1 FROM posts_tags pt WHERE pt.post_id = p.id AND pt.tag_name = sqlc.narg(tag))
           OR sqlc.narg(tag) IS NULL)
-  AND ((p.title LIKE sqlc.narg(search_pattern) ESCAPE '\')
-          OR (p.body LIKE sqlc.narg(search_pattern) ESCAPE '\')
+  AND (p.title REGEXP sqlc.narg(search_pattern)
+          OR p.body REGEXP sqlc.narg(search_pattern)
           OR EXISTS (SELECT 1 FROM posts_tags pt WHERE pt.post_id = p.id
-                     AND (pt.tag_name LIKE sqlc.narg(search_pattern) ESCAPE '\'))
+                     AND pt.tag_name REGEXP sqlc.narg(search_pattern))
           OR sqlc.narg(search_pattern) IS NULL)
   AND (p.published_at >= sqlc.narg(published_from) OR sqlc.narg(published_from) IS NULL)
   AND (p.published_at < sqlc.narg(published_until) OR sqlc.narg(published_until) IS NULL)
@@ -54,10 +54,10 @@ WHERE p.published_at IS NOT NULL
   AND (p.category = sqlc.narg(category) OR sqlc.narg(category) IS NULL)
   AND (EXISTS (SELECT 1 FROM posts_tags pt WHERE pt.post_id = p.id AND pt.tag_name = sqlc.narg(tag))
           OR sqlc.narg(tag) IS NULL)
-  AND ((p.title LIKE sqlc.narg(search_pattern) ESCAPE '\')
-          OR (p.body LIKE sqlc.narg(search_pattern) ESCAPE '\')
+  AND (p.title REGEXP sqlc.narg(search_pattern)
+          OR p.body REGEXP sqlc.narg(search_pattern)
           OR EXISTS (SELECT 1 FROM posts_tags pt WHERE pt.post_id = p.id
-                     AND (pt.tag_name LIKE sqlc.narg(search_pattern) ESCAPE '\'))
+                     AND pt.tag_name REGEXP sqlc.narg(search_pattern))
           OR sqlc.narg(search_pattern) IS NULL)
   AND (p.published_at >= sqlc.narg(published_from) OR sqlc.narg(published_from) IS NULL)
   AND (p.published_at < sqlc.narg(published_until) OR sqlc.narg(published_until) IS NULL);

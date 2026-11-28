@@ -51,7 +51,7 @@ func openSQL(path string) (*sql.DB, error) {
 	params.Add("_pragma", "foreign_keys(on)")
 
 	sqlDB, err := driver.Open("file:"+path+"?"+params.Encode(), func(conn *sqlite3.Conn) error {
-		// LIKE, upper, and lower handle every letter, not only ASCII ones
+		// Add the REGEXP operator, used by search
 		return unicode.Register(conn)
 	})
 	if err != nil {

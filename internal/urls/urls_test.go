@@ -18,6 +18,9 @@ func TestURLs(t *testing.T) {
 		{Month(2026, 4), "/archivio/2026/04"},
 		{Page("/", 1), "/"},
 		{Page("/segnalibri", 2), "/segnalibri?page=2"},
+		{Search("più & c++"), "/cerca?q=pi%C3%B9+%26+c%2B%2B"},
+		{Page(Search("go"), 1), "/cerca?q=go"},
+		{Page(Search("go"), 2), "/cerca?q=go&page=2"},
 	}
 
 	for _, tt := range tests {

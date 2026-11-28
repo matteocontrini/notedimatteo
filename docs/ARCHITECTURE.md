@@ -54,7 +54,9 @@ never build URLs by hand, so a redesign only touches `internal/views` and the CS
   in one file (`DATABASE_PATH`). Every connection uses WAL, `foreign_keys` (deletes cascade only with it), a busy
   timeout, and immediate transactions, which take the write lock when they begin. Two connections: one can read
   while the other writes.
-- `ext/unicode` replaces `LIKE`, so search ignores the case of every letter, accented ones included.
+- Search scans titles, Markdown bodies, and tag names with `REGEXP` (from `ext/unicode`, a Go regexp).
+  `searchPattern` writes the regexp from the query: it matches the query anywhere in the text, ignoring case,
+  accents on Latin letters, and the difference between `'` and `’`. Queries longer than 1,000 bytes find nothing.
 - Queries live in `internal/db/queries/*.sql`; sqlc generates typed Go code from them and from the migrations.
   The generated files are committed. Conventions:
   - Overrides map `INTEGER` and `integer` to `int` (sqlc matches the case), each time column to `db.Time`, and

@@ -185,13 +185,13 @@ func TestPostsPagination(t *testing.T) {
 	}
 }
 
-// TestSearchIgnoresCase checks that search ignores the case of accented
-// letters too.
-func TestSearchIgnoresCase(t *testing.T) {
+// TestSearchIgnoresCaseAndAccents checks that search ignores case, for accented
+// letters too, and accents.
+func TestSearchIgnoresCaseAndAccents(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 
-	for _, search := range []string{"più", "PIÙ", "Più"} {
+	for _, search := range []string{"più", "PIÙ", "Più", "piu", "PIU", "pìú", "piu\u0300"} {
 		posts, err := db.Posts(ctx, PostFilter{Search: search}, 0, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -202,12 +202,12 @@ func TestSearchIgnoresCase(t *testing.T) {
 	}
 }
 
-func TestSearchEscapesWildcards(t *testing.T) {
+func TestSearchEscapesPatterns(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 
 	all, _ := db.CountPosts(ctx, PostFilter{})
-	for _, wildcard := range []string{"%", "_"} {
+	for _, wildcard := range []string{"%", "_", ".*", "^", "[a-z]", "|", "\\", "("} {
 		matches, err := db.CountPosts(ctx, PostFilter{Search: wildcard})
 		if err != nil {
 			t.Fatal(err)

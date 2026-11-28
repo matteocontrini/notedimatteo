@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/matteocontrini/notedimatteo/internal/markdown"
@@ -66,15 +65,13 @@ type PostFilter struct {
 	Category string
 	// Tag matches a tag name exactly.
 	Tag string
-	// Search matches titles, bodies, and tag names containing it, ignoring case.
+	// Search matches titles, bodies, and tag names containing it, ignoring case
+	// and accents.
 	Search string
 	// From and Until select posts published at or after From and before Until.
 	From  time.Time
 	Until time.Time
 }
-
-// likeEscaper escapes LIKE's wildcards with the queries' escape character.
-var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func (f PostFilter) params() CountPostsParams {
 	p := CountPostsParams{Number: f.Number}
@@ -85,7 +82,7 @@ func (f PostFilter) params() CountPostsParams {
 		p.Tag = &f.Tag
 	}
 	if f.Search != "" {
-		pattern := "%" + likeEscaper.Replace(f.Search) + "%"
+		pattern := searchPattern(f.Search)
 		p.SearchPattern = &pattern
 	}
 	if !f.From.IsZero() {

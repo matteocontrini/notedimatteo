@@ -28,7 +28,8 @@ func pageNumber(r *http.Request) (int, error) {
 }
 
 // paginatedPosts loads one page of the posts matching filter, of count in total.
-func (s *Server) paginatedPosts(r *http.Request, filter db.PostFilter, count int) ([]views.PostItem, views.Pagination, error) {
+// listURL is the URL of the first page.
+func (s *Server) paginatedPosts(r *http.Request, listURL string, filter db.PostFilter, count int) ([]views.PostItem, views.Pagination, error) {
 	current, err := pageNumber(r)
 	if err != nil {
 		return nil, views.Pagination{}, err
@@ -44,7 +45,7 @@ func (s *Server) paginatedPosts(r *http.Request, filter db.PostFilter, count int
 	}
 
 	totalPages := (count + postsPerPage - 1) / postsPerPage
-	return items, newPagination(r.URL.EscapedPath(), current, totalPages), nil
+	return items, newPagination(listURL, current, totalPages), nil
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) error {
@@ -57,7 +58,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	items, pagination, err := s.paginatedPosts(r, db.PostFilter{}, count)
+	items, pagination, err := s.paginatedPosts(r, r.URL.EscapedPath(), db.PostFilter{}, count)
 	if err != nil {
 		return err
 	}
@@ -81,7 +82,7 @@ func (s *Server) category(w http.ResponseWriter, r *http.Request, slug string) e
 	if err != nil {
 		return err
 	}
-	items, pagination, err := s.paginatedPosts(r, filter, count)
+	items, pagination, err := s.paginatedPosts(r, r.URL.EscapedPath(), filter, count)
 	if err != nil {
 		return err
 	}
@@ -109,7 +110,7 @@ func (s *Server) tag(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	items, pagination, err := s.paginatedPosts(r, filter, count)
+	items, pagination, err := s.paginatedPosts(r, r.URL.EscapedPath(), filter, count)
 	if err != nil {
 		return err
 	}

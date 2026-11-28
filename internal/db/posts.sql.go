@@ -17,10 +17,10 @@ WHERE p.published_at IS NOT NULL
   AND (p.category = ?2 OR ?2 IS NULL)
   AND (EXISTS (SELECT 1 FROM posts_tags pt WHERE pt.post_id = p.id AND pt.tag_name = ?3)
           OR ?3 IS NULL)
-  AND ((p.title LIKE ?4 ESCAPE '\')
-          OR (p.body LIKE ?4 ESCAPE '\')
+  AND (p.title REGEXP ?4
+          OR p.body REGEXP ?4
           OR EXISTS (SELECT 1 FROM posts_tags pt WHERE pt.post_id = p.id
-                     AND (pt.tag_name LIKE ?4 ESCAPE '\'))
+                     AND pt.tag_name REGEXP ?4)
           OR ?4 IS NULL)
   AND (p.published_at >= ?5 OR ?5 IS NULL)
   AND (p.published_at < ?6 OR ?6 IS NULL)
@@ -76,10 +76,10 @@ WHERE p.published_at IS NOT NULL
   AND (p.category = ?3 OR ?3 IS NULL)
   AND (EXISTS (SELECT 1 FROM posts_tags pt WHERE pt.post_id = p.id AND pt.tag_name = ?4)
           OR ?4 IS NULL)
-  AND ((p.title LIKE ?5 ESCAPE '\')
-          OR (p.body LIKE ?5 ESCAPE '\')
+  AND (p.title REGEXP ?5
+          OR p.body REGEXP ?5
           OR EXISTS (SELECT 1 FROM posts_tags pt WHERE pt.post_id = p.id
-                     AND (pt.tag_name LIKE ?5 ESCAPE '\'))
+                     AND pt.tag_name REGEXP ?5)
           OR ?5 IS NULL)
   AND (p.published_at >= ?6 OR ?6 IS NULL)
   AND (p.published_at < ?7 OR ?7 IS NULL)
@@ -121,8 +121,8 @@ type PostsRow struct {
 // Each filter compares the parameter with a column before testing it for NULL:
 // sqlc types a parameter from its first use, and the column gives it a type.
 //
-// LIKE ignores case for every letter (the unicode extension, registered by
-// Open). sqlc can't parse a LIKE with ESCAPE after an OR without parentheses.
+// search_pattern is a Go regexp (searchPattern). The unicode extension,
+// registered by Open, provides REGEXP.
 // Returns published posts, newest first, with tags in typed order.
 // No cached HTML if it's from another body revision or renderer version
 // LIMIT -1 returns every row

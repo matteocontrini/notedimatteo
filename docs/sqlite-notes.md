@@ -433,10 +433,32 @@ LIMIT @max_rows OFFSET @skip_rows
 
 ## Search
 
+### Ignoring accents (done 2026-11-28)
+
+- `REGEXP` replaces `LIKE` in `Posts` and `CountPosts`, with no schema change. `searchPattern`
+  (`internal/db/search.go`) writes `(?i)` and, for each Latin letter, a class of its accented forms followed by
+  `\p{Mn}*` (accents stored as combining characters). `'` and `’` match each other. Other scripts keep their
+  accents. sqlc accepts `REGEXP`, and `SearchPattern` stays `*string`.
+- A `NULL` pattern works: `regexp(NULL, …)` matches, as `IS NULL` does. The home page queries take the same time
+  (0.36 ms).
+- Old and new code on the 2026-11-27 dump (688 posts), searching 15,658 words and special strings: no result lost,
+  the same order, 338 searches find more (`piu` 9 → 127, `perche` 2 → 63, `dell’` 14 → 79). 10.2 ms per search
+  against 9.4 ms.
+- The results have a count and pages: before, the page showed the first 20 and counted only those.
+- A query of 1,000 letters takes 33 ms, of 10,000 letters 268 ms; one of 100,000 is "expression too large" in Go's
+  regexp, an error 500. `maxQueryLength` (1,000 bytes) stops them.
+- Other options on the same dump, 21 queries with `COUNT`, mean time: `unaccent(col) LIKE` 12 ms (the same results);
+  a lowercase, unaccented copy written by Go, with `instr`, 0.7 ms and 0.6 MB; FTS5 trigram 0.2 ms and 3.8 MB, but
+  nothing for queries under 3 characters; FTS5 `unicode61` prefix 0.2 ms and 0.5 MB, but `go` finds 137 posts
+  instead of 224, and `c++` 663 instead of 1.
+- Not covered: `citta'` doesn't find `città`, word order matters, and link URLs match.
+
+### Measured before the move
+
 387 queries on the production copy: every word with an accented letter, upper-cased and also lower-cased without
 accents, plus short and common ones. Counts are posts found:
 
-| Query | Unicode `LIKE` (today) | `unaccent` `LIKE` | FTS5 trigram, `remove_diacritics 1` | FTS5 `unicode61`, prefix |
+| Query | Unicode `LIKE` | `unaccent` `LIKE` | FTS5 trigram, `remove_diacritics 1` | FTS5 `unicode61`, prefix |
 |---|---|---|---|---|
 | Time per query | 8.6 ms | 12 ms | 0.5 ms | 0.05 ms |
 | `PERCHÉ` | 59 | 60 | 60 | 60 |
@@ -447,7 +469,7 @@ accents, plus short and common ones. Counts are posts found:
 | `ai` | 415 | 415 | 415 | 220 |
 | `e` | 670 | 670 | 670 | 583 |
 
-- Today's semantics (Postgres `ILIKE`): substring, case-insensitive for every letter, accent-sensitive. Unicode
+- The semantics then (Postgres `ILIKE`): substring, case-insensitive for every letter, accent-sensitive. Unicode
   `LIKE` reproduces them exactly (0 differences on the 326 filters).
 - Ignoring accents finds much more with what people type on phones (`piu`, `perche`). `unaccent(text) LIKE
   unaccent(pattern)` is a query change with no schema; FTS5 trigram gives the same results for queries of 3+
