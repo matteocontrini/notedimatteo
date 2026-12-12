@@ -192,16 +192,12 @@
 			.dark & {
 				@apply border-sky-800;
 			}
-
-			& ul,
-			& ol {
-				@apply pl-4;
-				list-style-position: outside;
-			}
 		}
 
+		/* Place markers outside, so that wrapped lines and paragraphs inside
+		   items line up with the text instead of the marker */
 		ul {
-			@apply mb-2.5 list-inside list-disc last:mb-0;
+			@apply mb-2.5 list-outside list-disc pl-4 last:mb-0;
 
 			li {
 				@apply mb-0.5 last:mb-0;
@@ -222,7 +218,7 @@
 		}
 
 		ol {
-			@apply mb-2.5 list-inside list-decimal last:mb-0;
+			@apply mb-2.5 list-outside list-decimal pl-4 last:mb-0;
 
 			li {
 				@apply mb-0.5 last:mb-0;
