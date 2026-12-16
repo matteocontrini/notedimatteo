@@ -8,8 +8,7 @@ if (!appId || !apiKey || !tag) {
 	throw new Error('BUNNY_APP_ID, BUNNYNET_API_KEY, and IMAGE_TAG are required');
 }
 
-// The container that runs the server, as named in the app
-const containerName = 'app';
+const containerName = 'web';
 const timeoutMs = 15 * 60_000;
 const pollMs = 10_000;
 
