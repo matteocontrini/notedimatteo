@@ -24,7 +24,7 @@ Working notes, measurements, and the prototype's findings: `sqlite-notes.md`.
 | Tags        | Kept in the order typed (a `position` column); `json_group_array` decoded in Go                                     |
 | Archive     | Months grouped in Go in Europe/Rome (done in Step 0)                                                                |
 | Search      | `REGEXP`, ignoring case and accents (Unicode-aware `LIKE` until 2026-11-28, like Postgres's `ILIKE`)                                                |
-| Hosting     | Railway, one instance with the file on a volume; a short downtime on every deploy is accepted. Bunny Magic Containers was chosen first, but its volumes don't let two processes share SQLite (asked support) |
+| Hosting     | Bunny Magic Containers, one instance with the file on a volume; a short downtime on every deploy is accepted. Railway ran production from the cutover until 2026-12-16, while Bunny's volumes didn't let two processes share SQLite |
 | Litestream  | `litestream replicate -restore-if-db-not-exists -exec server`: restores from R2 when the volume has no database, then streams changes to R2 while running the server |
 
 ## Steps
@@ -97,3 +97,8 @@ From Step 1 on, the code expects SQLite: production can't deploy it until the cu
 - [x] Replace the backups repo's Action: restore from R2 with a read-only token and commit a text dump, for history
   beyond Litestream's 7 days and a copy outside Cloudflare; test a restore, including to an earlier point in time
 - [x] Make search ignore accents and apostrophe types, and paginate the results (notes, "Search")
+- [x] Retest Litestream on Bunny after support's runtime fix (notes, "Bunny Magic Containers"): startup,
+  replication under load, the restored file, and restart and restore pass
+- [x] Move production to Bunny: shut down Railway, start the Bunny app on the production bucket, switch DNS
+  (2026-12-16)
+- [x] Set the `BUNNY_APP_ID` repository variable, so that pushes to `main` deploy to Bunny

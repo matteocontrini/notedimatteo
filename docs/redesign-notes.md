@@ -122,7 +122,7 @@ before resuming. Record what the code and git history don't show; remove notes t
 
 ## Image proxy (phase 4)
 
-- Uploads store only the original; imgproxy (libvips-based, its own Railway service) resizes and encodes on
+- Uploads store only the original; imgproxy (libvips-based, a second container on Bunny) resizes and encodes on
   request, and a CDN caches each version. imgproxy has no cache of its own.
 - URLs carry an HMAC signature with a key that only Go and imgproxy share, so nobody else can request
   arbitrary sizes.

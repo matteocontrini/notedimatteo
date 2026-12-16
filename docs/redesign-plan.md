@@ -67,9 +67,9 @@ Only the body field changes; the rest of the edit page stays as it is.
 
 ## Phase 4: Image proxy
 
-- [ ] Choose the CDN in front of imgproxy (Railway's edge or Bunny), and how pages pick formats: in the URL
-  with `<picture>`, or by `Accept`
-- [ ] Deploy imgproxy as a second Railway service that reads the originals from R2, with signed URLs
+- [ ] Put Bunny's CDN in front of imgproxy, and choose how pages pick formats: in the URL with `<picture>`, or by
+  `Accept`
+- [ ] Deploy imgproxy as a second container on Bunny that reads the originals from R2, with signed URLs
 - [ ] Compare imgproxy's JPEGs with today's mozjpeg files
 - [ ] Store uploads as originals only; read their width and height in Go, with the EXIF orientation
 - [ ] Render `[img]` with signed imgproxy URLs and `srcset`, and bump `markdown.Version`

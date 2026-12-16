@@ -568,6 +568,7 @@ Magic Containers) is chosen at Step 4.
 
 ### Railway
 
+- Ran production from the cutover until 2026-12-16, when production moved to Bunny.
 - A service with a volume can't run two deployments at once: the old one stops before the new one starts, so each
   deploy has a short downtime (accepted). One volume per service, no replicas.
 - Volumes are mounted as root, when the container starts (not at build or pre-deploy). Railway's documented fix
@@ -675,6 +676,29 @@ Magic Containers) is chosen at Step 4.
     the pod with the volume mounted.
   - Asked Bunny support (2026-11-23) whether multi-process SQLite on volumes is supported or a setting makes it
     work. Alternatives: Railway (normal containers), or Bunny with in-process snapshots instead of Litestream.
+- **Litestream works on Bunny after a runtime fix (retested 2026-12-16).** Support replied that the Magic
+  Containers team found the cause in the runtime and released a fix for the SQLite problem. They didn't say what
+  changed.
+  - Test app `GNcB4oaM5SxQhxq`, image from `3466dae`, replicating to the dev bucket `dev-notedimatteo-litestream`.
+    Never point a test app at the production bucket: Railway replicates to the same `notedimatteo` path.
+  - The mount is unchanged: still `9p … cache=remote_revalidating … directfs`. So the fix isn't the cache mode, and
+    the concern above about sharing `-shm` on this mount rests on this test, not on how the mount is set up.
+  - Startup: "initialized db", the migration, "server listening", then "snapshot complete" for txid 1 within 2 s. No
+    "timeout waiting for db initialization" and no `locking protocol` errors. (The first starts failed with `403
+    AccessDenied` from R2, which was a credentials mistake.)
+  - Load: 4 workers for 5 minutes, each looping on `POST /unpublished/new` (one write transaction) and `GET /`
+    with curl and a shared session cookie.
+  - Restored the dev bucket locally with `litestream/litestream:0.5.18` in Docker (`litestream ltx -level all` lists
+    the files): 340 syncs from 19:40:22 to 19:49:30 UTC, one level 1 file every 30 s with no gaps, 64 to 75 KB
+    each during the load. The restored file passes `integrity_check` and `foreign_key_check` and has 10,285 posts
+    numbered 1 to 10,285 with no gaps, created from 19:42:22 to 19:49:07 (about 25 to 35 writes a second).
+  - The script's count of `303` responses was lost, so lost confirmed writes can't be ruled out by count. The
+    gapless numbering and `integrity_check` are the evidence.
+  - Restart and restore on Bunny: tested and working. A restart skips the restore; a new `DATABASE_PATH` restores
+    from the bucket.
+  - A later restore of the dev bucket (20:10 UTC) also passes `integrity_check`: 18,687 posts after more load.
+- **Production moved to Bunny (2026-12-16).** Railway was shut down first, so only one Litestream wrote to the
+  production bucket. DNS points to Bunny.
 - Fits phase 4 of the redesign, which considers Bunny as the CDN in front of imgproxy.
 - Bunny Database ("SQLite-compatible", public preview since 2026-02) would put queries over the network and may not
   run `ext/unicode`: not pursued.

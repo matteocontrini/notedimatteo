@@ -172,20 +172,19 @@ never build URLs by hand, so a redesign only touches `internal/views` and the CS
 - The `server` stage runs Litestream (`litestream.yml`), which starts the server and copies every change of the
   database to a private bucket within a second. When the database file doesn't exist, it restores the latest copy
   first. Its binary comes from the `litestream/litestream` image.
-- Railway builds the Dockerfile from `main` once Build passes (the service's "Wait for CI") and runs the `server`
-  stage, with a volume at `/data`. It runs as root, because Railway mounts volumes as owned by root.
+- Production runs on Bunny Magic Containers: one container `app` running the `server` stage as root, with a volume
+  at `/data`. The Build workflow's `docker` job pushes the image to GHCR on `main`
+  (`ghcr.io/matteocontrini/notedimatteo:<commit>`). Then the Deploy workflow (`deploy.yml`, triggered by
+  `workflow_run`) runs `.github/scripts/deploy.js`, which sets the container's image tag and waits until the pod
+  runs it. The workflow is off while the `BUNNY_APP_ID` repository variable isn't set.
 - Run one instance only, with no replicas: a second one would replicate another database to the same bucket path.
-  With a volume, Railway stops the old deployment before starting the new one, so each deploy has a few seconds of
-  downtime. SIGTERM goes to Litestream, which stops the server and makes a last sync:
-  `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30` gives it 30 s before SIGKILL (Railway's default is 0).
+  With a volume, Bunny stops the old pod and unmounts the volume before starting the new one, so each deploy has a
+  short downtime. SIGTERM goes to Litestream, which stops the server and makes a last sync, within the app's
+  `terminationGracePeriodSeconds`: 30 s, Bunny's default. The dashboard doesn't show it; `GET /mc/apps/{id}`
+  returns it.
 - The bucket keeps 7 days of changes, restorable to any point. For a longer history, the private repo
   `notedimatteo-backups` restores the latest copy daily with a read-only token and commits a text dump
   (`notedimatteo.sql`, without sessions and cached HTML).
-- The Build workflow's `docker` job also pushes the image to GHCR on `main`
-  (`ghcr.io/matteocontrini/notedimatteo:<commit>`), and the Deploy workflow (`deploy.yml`, triggered by
-  `workflow_run`) can deploy it to Bunny Magic Containers with `.github/scripts/deploy.js`. It's off while the
-  `BUNNY_APP_ID` repository variable isn't set: Bunny's volumes don't let two processes share a SQLite database
-  (`sqlite-notes.md`).
 - Renovate (`renovate.json`): packages that run on the server (Go modules, the Go version, libvips) weekly on
   Wednesdays; build and browser tooling monthly on the 15th; a 3-day minimum release age, which npm also
   enforces through `.npmrc`. templ and sqlc updates need `npm run generate` pushed by hand.
