@@ -1,19 +1,23 @@
 name: Deploy
 
 # This workflow runs when the Build workflow finishes successfully on main
-# and it deploys the image pushed
+# and it deploys the image pushed. Run it by hand to deploy the latest commit
+# on main again.
 on:
   workflow_run:
     workflows: [Build]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   deploy:
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event != 'pull_request' &&
-      vars.BUNNY_APP_ID != ''
+      vars.BUNNY_APP_ID != '' && (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event != 'pull_request')
+      )
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -29,5 +33,5 @@ jobs:
         env:
           BUNNY_APP_ID: ${{ vars.BUNNY_APP_ID }}
           BUNNYNET_API_KEY: ${{ secrets.BUNNYNET_API_KEY }}
-          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: node .github/scripts/deploy.js

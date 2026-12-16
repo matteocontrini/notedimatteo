@@ -176,7 +176,8 @@ never build URLs by hand, so a redesign only touches `internal/views` and the CS
   at `/data`. The Build workflow's `docker` job pushes the image to GHCR on `main`
   (`ghcr.io/matteocontrini/notedimatteo:<commit>`). Then the Deploy workflow (`deploy.yml`, triggered by
   `workflow_run`) runs `.github/scripts/deploy.js`, which sets the container's image tag and waits until the pod
-  runs it. The workflow is off while the `BUNNY_APP_ID` repository variable isn't set.
+  runs it. Running the workflow by hand from `main` deploys the latest commit on `main` again. The workflow is off
+  while the `BUNNY_APP_ID` repository variable isn't set.
 - Run one instance only, with no replicas: a second one would replicate another database to the same bucket path.
   With a volume, Bunny stops the old pod and unmounts the volume before starting the new one, so each deploy has a
   short downtime. SIGTERM goes to Litestream, which stops the server and makes a last sync, within the app's
