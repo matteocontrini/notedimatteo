@@ -616,8 +616,9 @@ Magic Containers) is chosen at Step 4.
     new each time, the volume stays.
   - Sandbox: gVisor. `fcntl` and `flock` are fully supported, and gVisor's `posixLock`
     (`pkg/sentry/syscalls/linux/sys_file.go`) puts OFD locks (ncruces) and process locks (Litestream) in the same
-    lock table with different owners, so they conflict as on Linux. Both processes are in the same sandbox. Still
-    worth confirming on Bunny, along with the WAL's shared memory (`-shm`, `mmap`).
+    lock table with different owners, so setting them conflicts as on Linux. Testing them with `F_GETLK` didn't
+    until gVisor `da05e74`, which broke Litestream (see "Litestream works on Bunny after a runtime fix"). Both
+    processes are in the same sandbox.
   - No SSH, upload, or download documented: the restore on start replaces them.
   - 10 MB/s read and write per volume, up to 100 GB, 2 volumes per app, $0.10/GB a month on the provisioned size.
 - Deploy (set up 2026-11-23): like tqp, a separate `deploy.yml` triggered by `workflow_run` when Build completes
@@ -658,7 +659,8 @@ Magic Containers) is chosen at Step 4.
   nothing reached the bucket. The same image replicates fine on Docker (runc) and against R2.
   - The volume, from `/proc/self/mountinfo` in the pod:
     `/data rw - 9p none rw,trans=fd,...,cache=remote_revalidating,disable_fifo_open,directfs`.
-  - With `cache=remote_revalidating` (gVisor's mode for shared gofer mounts, whose files can change outside the
+  - Wrong diagnosis, kept for the record (the cause is in the 2026-12-16 entry below): with
+    `cache=remote_revalidating` (gVisor's mode for shared gofer mounts, whose files can change outside the
     sandbox), memory-mapped files aren't coherent between processes, so SQLite's WAL index (`-shm`) can't be
     shared. Only `cache=fscache` (exclusive file access) keeps it coherent, since all processes map it through the
     same Sentry. Sources: openclaw PR #172220 (SQLite "database is locked" in gVisor over 9p with a WAL replicator;
@@ -666,10 +668,8 @@ Magic Containers) is chosen at Step 4.
     `cache=remote_revalidating` volume corrupted two databases in three days). Older, different cause: gVisor's
     VFS1 lacked `F_GETLK` (gVisor #5113, Litestream #183 on Cloud Run and DigitalOcean App Platform, fixed there in
     2024 with a new runtime).
-  - So the driver (ncruces OFD locks vs Litestream's POSIX locks) isn't the cause: modernc or mattn would fail the
-    same way. Even the server alone, with 2 connections each mapping `-shm`, isn't proven safe on this mount; a safe
-    setup there is one connection without `-shm` (`locking_mode=EXCLUSIVE` or a rollback journal), which rules out
-    Litestream.
+  - Also wrong: "the driver (ncruces OFD locks vs Litestream's POSIX locks) isn't the cause". The mix of the two
+    lock types was the cause.
   - Bunny's logs: they appear in the dashboard minutes late; the API has no endpoint to read them (only syslog
     forwarding, `/log/forwarding`). Mount inspection without a shell: override the command with
     `sh -c "grep ' /data ' /proc/self/mountinfo; exec litestream replicate"`, or a second `busybox` container in
@@ -677,12 +677,25 @@ Magic Containers) is chosen at Step 4.
   - Asked Bunny support (2026-11-23) whether multi-process SQLite on volumes is supported or a setting makes it
     work. Alternatives: Railway (normal containers), or Bunny with in-process snapshots instead of Litestream.
 - **Litestream works on Bunny after a runtime fix (retested 2026-12-16).** Support replied that the Magic
-  Containers team found the cause in the runtime and released a fix for the SQLite problem. They didn't say what
-  changed.
+  Containers team found the cause in the runtime and released a fix for the SQLite problem.
+  - The fix is gVisor commit `da05e74` (2026-10-28, "Report the conflicting record lock's owner",
+    github.com/gvisor/gvisor/commit/da05e74d9febb9c6430bfc94d6406684eaab66df). Before it, `F_GETLK` and
+    `F_OFD_GETLK` skipped a read lock held with the other kind of lock: `TestRegion` in
+    `pkg/sentry/fsimpl/lock/lock.go` reported a reader only if `v.OFD == ofd`. Setting a lock (`F_SETLK`) already
+    conflicted across both kinds.
+  - How that broke Litestream: the server (ncruces) holds a read lock on the `-shm` file's dead man's switch byte
+    with `F_OFD_SETLK`. When Litestream (SQLite's C unix VFS, POSIX locks) opens the WAL index,
+    `unixLockSharedMemory` in `os_unix.c` asks with `F_GETLK` whether anyone holds that byte. gVisor answered
+    `F_UNLCK`, so SQLite tried to take the byte's write lock to reset the file. That `F_SETLK` conflicted with the
+    server's lock and returned `SQLITE_BUSY`, every time, which surfaced as "timeout waiting for db initialization"
+    and `locking protocol`. The write lock never succeeded, so SQLite never truncated the server's `-shm`.
+  - The reverse direction worked: ncruces tests with `F_GETLK` (`osTestLock` in `vfs/os_unix.go`), which saw
+    Litestream's POSIX locks. With POSIX locks in both processes (modernc or mattn in the server), the bug wouldn't
+    have triggered.
   - Test app `GNcB4oaM5SxQhxq`, image from `3466dae`, replicating to the dev bucket `dev-notedimatteo-litestream`.
     Never point a test app at the production bucket: Railway replicates to the same `notedimatteo` path.
-  - The mount is unchanged: still `9p … cache=remote_revalidating … directfs`. So the fix isn't the cache mode, and
-    the concern above about sharing `-shm` on this mount rests on this test, not on how the mount is set up.
+  - The mount is unchanged: still `9p … cache=remote_revalidating … directfs`. The test below shows the server and
+    Litestream sharing `-shm` on it under load.
   - Startup: "initialized db", the migration, "server listening", then "snapshot complete" for txid 1 within 2 s. No
     "timeout waiting for db initialization" and no `locking protocol` errors. (The first starts failed with `403
     AccessDenied` from R2, which was a credentials mistake.)
