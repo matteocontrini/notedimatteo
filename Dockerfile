@@ -52,7 +52,7 @@ FROM runtime AS server
 COPY --from=build /out/server /usr/local/bin/server
 
 # Litestream wraps the Go app and backs the SQLite database (see litestream.yml)
-COPY --from=litestream/litestream:0.5.18 /usr/local/bin/litestream /usr/local/bin/litestream
+COPY --from=litestream/litestream:0.5.21 /usr/local/bin/litestream /usr/local/bin/litestream
 COPY litestream.yml /etc/litestream.yml
 
 ENTRYPOINT ["litestream", "replicate"]
